@@ -136,18 +136,32 @@ export function toCSV(records) {
 export function sqlLiteral(value) {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (typeof value === 'number') return String(value);
+  // Only finite numbers are valid SQL numeric literals; Infinity/NaN would
+  // emit invalid SQL, so fall through and quote them as strings instead.
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : `'${String(value)}'`;
+  }
   const s = typeof value === 'object' ? JSON.stringify(value) : String(value);
   return `'${s.replace(/'/g, "''")}'`;
+}
+
+/**
+ * Quote a SQL identifier (table or column name), escaping any embedded
+ * double-quotes by doubling them, per the SQL standard. This keeps a custom
+ * field name like `weird"col` from breaking (or injecting into) the statement.
+ */
+export function sqlIdent(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
 }
 
 export function toSQL(records, table = 'records') {
   if (records.length === 0) return '';
   const cols = collectColumns(records);
-  const colList = cols.map((c) => `"${c}"`).join(', ');
+  const colList = cols.map(sqlIdent).join(', ');
+  const tableIdent = sqlIdent(table);
   const lines = records.map((r) => {
     const vals = cols.map((c) => sqlLiteral(r[c])).join(', ');
-    return `INSERT INTO "${table}" (${colList}) VALUES (${vals});`;
+    return `INSERT INTO ${tableIdent} (${colList}) VALUES (${vals});`;
   });
   return lines.join('\n');
 }

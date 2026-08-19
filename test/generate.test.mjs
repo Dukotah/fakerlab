@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   generate, serialize, clampCount, normalizeCustomFields, toCSV, toSQL,
-  csvCell, sqlLiteral, collectColumns, formatMeta, generateSerialized,
+  csvCell, sqlLiteral, sqlIdent, collectColumns, formatMeta, generateSerialized,
   MAX_ROWS, FORMATS,
 } from '../src/generate.js';
 
@@ -161,6 +161,34 @@ test('toSQL emits one INSERT per record with quoted table', () => {
   const recs = [{ id: 1, name: "O'Neil" }];
   const sql = toSQL(recs, 'users');
   assert.equal(sql, `INSERT INTO "users" ("id", "name") VALUES (1, 'O''Neil');`);
+});
+
+test('sqlIdent escapes embedded double-quotes by doubling them', () => {
+  assert.equal(sqlIdent('name'), '"name"');
+  assert.equal(sqlIdent('weird"col'), '"weird""col"');
+  assert.equal(sqlIdent('a"b"c'), '"a""b""c"');
+});
+
+test('toSQL escapes a custom column name containing a double-quote (reachable via custom fields)', () => {
+  const recs = generate({ schema: 'custom', count: 1, seed: 'z', fields: [{ name: 'weird"col', type: 'word' }] });
+  const sql = serialize(recs, 'sql', { table: 'records' });
+  // The identifier must be safely quoted, not naively `"weird"col"`.
+  assert.match(sql, /"weird""col"/);
+  assert.ok(!/\("weird"col"\)/.test(sql), 'unescaped identifier leaked into SQL');
+});
+
+test('toSQL escapes a table name containing a double-quote', () => {
+  const sql = toSQL([{ id: 1 }], 'my"tbl');
+  assert.match(sql, /INSERT INTO "my""tbl"/);
+});
+
+test('sqlLiteral quotes non-finite numbers instead of emitting invalid SQL', () => {
+  assert.equal(sqlLiteral(Infinity), "'Infinity'");
+  assert.equal(sqlLiteral(-Infinity), "'-Infinity'");
+  assert.equal(sqlLiteral(NaN), "'NaN'");
+  // finite numbers stay bare
+  assert.equal(sqlLiteral(42), '42');
+  assert.equal(sqlLiteral(0), '0');
 });
 
 test('toSQL default table name', () => {
