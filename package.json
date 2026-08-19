@@ -1,0 +1,27 @@
+{
+  "name": "fakerlab",
+  "version": "1.0.0",
+  "description": "Free, unlimited, zero-account fake data generator — pick a preset schema (users, products, orders, blog posts, employees) or build your own, then download realistic JSON, JSON Lines, CSV, or SQL right in the browser.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/fakerlab/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/fakerlab.git"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "fake-data-generator",
+    "mock-data",
+    "test-data",
+    "json-generator",
+    "csv-generator",
+    "sql-seed",
+    "faker",
+    "mockaroo-alternative",
+    "seed-data"
+  ]
+}

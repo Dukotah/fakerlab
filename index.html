@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FakerLab — Free Unlimited Fake Data Generator (JSON, CSV, SQL)</title>
+  <meta name="description" content="Pick a preset schema (users, products, orders, blog posts, employees), set a record count, and download realistic fake JSON, JSON Lines, CSV, or SQL — no account, no daily limits. Runs entirely in your browser." />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">{ }</div>
+        <div><h1>FakerLab</h1></div>
+      </div>
+      <p class="tagline">
+        Pick a preset schema, set a record count, and download realistic fake JSON, JSON Lines,
+        CSV, or SQL for your frontend dev, tests, seed scripts, and demos. No Mockaroo account,
+        no daily row limits, no DSL to learn. Everything runs in your browser — nothing is uploaded.
+      </p>
+      <nav class="header-links" aria-label="Page sections">
+        <a href="#tool">Generate data</a>
+        <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Dukotah/fakerlab">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="tool">
+    <!-- STEP 1: schema -->
+    <section class="card" aria-labelledby="s1">
+      <div class="step-label"><span class="step-num">1</span> Choose a schema</div>
+      <h2 id="s1">What kind of records?</h2>
+      <p class="hint">Preset schemas keep related fields coherent — the email matches the name, the order total matches its line items. Or build your own.</p>
+      <div class="presets" id="presets" role="radiogroup" aria-label="Preset schema"></div>
+
+      <div id="custom-panel" class="custom-wrap" hidden>
+        <p class="hint" style="margin-top:18px;">Add fields and pick a type for each. Field names become your JSON keys / column headers.</p>
+        <div id="custom-fields"></div>
+        <button type="button" id="add-field">+ Add field</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: config -->
+    <section class="card" aria-labelledby="s2">
+      <div class="step-label"><span class="step-num">2</span> Configure output</div>
+      <h2 id="s2">How many, what format?</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="count">Record count (1–10,000)</label>
+          <input type="number" id="count" min="1" max="10000" step="1" value="10" />
+        </div>
+        <div class="field">
+          <label for="seed">Seed (same seed = same data)</label>
+          <input type="text" id="seed" value="fakerlab" spellcheck="false" />
+        </div>
+        <div class="field" style="align-self:end;">
+          <button type="button" id="reseed" style="width:100%;">Shuffle seed</button>
+        </div>
+      </div>
+      <div style="margin-top:16px;">
+        <label id="fmt-label">Output format</label>
+        <div class="formats" id="formats" role="radiogroup" aria-labelledby="fmt-label"></div>
+      </div>
+      <div class="actions">
+        <button type="button" id="generate" class="primary">Generate</button>
+        <span class="count-badge" id="count-badge" aria-live="polite"></span>
+      </div>
+      <p class="error-msg" id="error" role="alert"></p>
+    </section>
+
+    <!-- Output -->
+    <section class="card" aria-labelledby="s3">
+      <div class="output-head">
+        <h2 id="s3">Result</h2>
+        <div style="display:flex; gap:10px;">
+          <button type="button" id="copy">Copy</button>
+          <button type="button" id="download" class="primary">Download</button>
+        </div>
+      </div>
+      <pre class="output empty" id="output" aria-live="polite" tabindex="0">Nothing to show yet — pick a schema and generate.</pre>
+    </section>
+
+    <!-- How it works -->
+    <section class="card" id="how" aria-labelledby="h-how">
+      <div class="step-label">Under the hood</div>
+      <h2 id="h-how">How it works</h2>
+      <div class="two-col">
+        <div class="ref">
+          <h3>Deterministic by design</h3>
+          <p>The generator is seeded. The same <code class="inline">seed</code> plus schema plus count always produces byte-identical data, so a teammate can reproduce your exact dataset by sharing the seed. Hit <em>Shuffle seed</em> to get a fresh set.</p>
+          <h3>Five formats</h3>
+          <p><code class="inline">JSON</code> array, <code class="inline">JSON Lines</code> (one object per line, great for streaming/NDJSON), <code class="inline">CSV</code> (nested objects safely embedded), and <code class="inline">SQL</code> <code class="inline">INSERT</code> statements ready to seed a database.</p>
+        </div>
+        <div class="ref">
+          <h3>100% in your browser</h3>
+          <p>No backend, no API call, no account, no row cap. Your data is generated locally and never leaves the page. Works offline once loaded.</p>
+          <h3>Realistic, coherent records</h3>
+          <p>Presets keep fields consistent within a record: usernames derive from names, order totals equal line items plus tax and shipping, blog slugs derive from titles.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="card" id="faq" aria-labelledby="h-faq">
+      <div class="step-label">FAQ</div>
+      <h2 id="h-faq">Questions</h2>
+      <div class="two-col">
+        <div class="ref">
+          <h3>Is there a row limit?</h3>
+          <p>You can generate up to 10,000 records per run with no account and no daily cap. Need more? Run it again — it is free and unlimited.</p>
+          <h3>Can I make my own schema?</h3>
+          <p>Yes. Choose <em>Custom</em> and mix any of the 30+ field types — UUIDs, emails, prices, dates, SKUs, colors, IPs, lorem text, and more.</p>
+        </div>
+        <div class="ref">
+          <h3>Is the fake data safe to share?</h3>
+          <p>All names, emails, and companies are drawn from a generic vocabulary — no real people or PII. Emails use reserved test domains like <code class="inline">example.com</code>.</p>
+          <h3>Does it send my data anywhere?</h3>
+          <p>No. There is no server. Everything is computed client-side and the source is open on GitHub.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      FakerLab — free, unlimited, zero-account fake data generator.
+      <a href="https://github.com/Dukotah/fakerlab">Source on GitHub</a> · MIT licensed.
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
