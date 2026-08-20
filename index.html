@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FakerLab — Free Unlimited Fake Data Generator (JSON, CSV, SQL)</title>
-  <meta name="description" content="Pick a preset schema (users, products, orders, blog posts, employees), set a record count, and download realistic fake JSON, JSON Lines, CSV, or SQL — no account, no daily limits. Runs entirely in your browser." />
+  <title>FakerLab — Free Fake Data Generator with Typed Exports (JSON, CSV, SQL, TypeScript, Zod)</title>
+  <meta name="description" content="Generate realistic, coherent, seeded fake data across five locales and export it as JSON, JSON Lines, CSV, SQL (with CREATE TABLE), a TypeScript interface, or a Zod schema. Per-field control, null rates, enums, and a share link that reproduces the exact dataset. No account, no daily limits — runs entirely in your browser." />
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -15,9 +15,11 @@
         <div><h1>FakerLab</h1></div>
       </div>
       <p class="tagline">
-        Pick a preset schema, set a record count, and download realistic fake JSON, JSON Lines,
-        CSV, or SQL for your frontend dev, tests, seed scripts, and demos. No Mockaroo account,
-        no daily row limits, no DSL to learn. Everything runs in your browser — nothing is uploaded.
+        Pick a preset schema, set a record count, and export realistic, coherent fake data as
+        JSON, JSON Lines, CSV, SQL (with <code class="inline">CREATE TABLE</code>), a TypeScript
+        interface, or a Zod schema — the data <em>and</em> the matching type. Deterministic by seed,
+        five locales, per-field control, and a share link that reproduces the exact dataset. No
+        Mockaroo account, no daily row limits. Everything runs in your browser — nothing is uploaded.
       </p>
       <nav class="header-links" aria-label="Page sections">
         <a href="#tool">Generate data</a>
@@ -37,7 +39,7 @@
       <div class="presets" id="presets" role="radiogroup" aria-label="Preset schema"></div>
 
       <div id="custom-panel" class="custom-wrap" hidden>
-        <p class="hint" style="margin-top:18px;">Add fields and pick a type for each. Field names become your JSON keys / column headers.</p>
+        <p class="hint" style="margin-top:18px;">Add fields and pick a type for each. Field names become your JSON keys / column headers. Each field can take options (bounds, ranges, an enum list) and a <strong>Blank %</strong> to model nullable columns. Name / email / username fields share one identity per record, so they stay coherent. Your custom schema is remembered across reloads.</p>
         <div id="custom-fields"></div>
         <button type="button" id="add-field">+ Add field</button>
       </div>
@@ -59,6 +61,10 @@
         <div class="field" style="align-self:end;">
           <button type="button" id="reseed" style="width:100%;">Shuffle seed</button>
         </div>
+        <div class="field">
+          <label for="locale">Locale (names, addresses, phones)</label>
+          <select id="locale" aria-label="Locale"></select>
+        </div>
       </div>
       <div style="margin-top:16px;">
         <label id="fmt-label">Output format</label>
@@ -76,6 +82,7 @@
       <div class="output-head">
         <h2 id="s3">Result</h2>
         <div style="display:flex; gap:10px;">
+          <button type="button" id="share" title="Copy a link that reproduces this exact dataset">Share link</button>
           <button type="button" id="copy">Copy</button>
           <button type="button" id="download" class="primary">Download</button>
         </div>
@@ -89,16 +96,16 @@
       <h2 id="h-how">How it works</h2>
       <div class="two-col">
         <div class="ref">
-          <h3>Deterministic by design</h3>
-          <p>The generator is seeded. The same <code class="inline">seed</code> plus schema plus count always produces byte-identical data, so a teammate can reproduce your exact dataset by sharing the seed. Hit <em>Shuffle seed</em> to get a fresh set.</p>
-          <h3>Five formats</h3>
-          <p><code class="inline">JSON</code> array, <code class="inline">JSON Lines</code> (one object per line, great for streaming/NDJSON), <code class="inline">CSV</code> (nested objects safely embedded), and <code class="inline">SQL</code> <code class="inline">INSERT</code> statements ready to seed a database.</p>
+          <h3>Reproducible via share link</h3>
+          <p>The generator is seeded (mulberry32): the same <code class="inline">seed</code>, schema, count and locale always produce byte-identical data. Hit <strong>Share link</strong> and the entire state — seed, schema, count, format, locale, and your full custom field list with options — is packed into the URL. A teammate opening it rebuilds the exact dataset, no verbal seed and no re-typing the schema.</p>
+          <h3>Data <em>and</em> the matching type</h3>
+          <p>Export a <code class="inline">JSON</code> array, <code class="inline">JSON Lines</code> (NDJSON), <code class="inline">CSV</code>, <code class="inline">SQL</code> (a <code class="inline">CREATE TABLE</code> plus <code class="inline">INSERT</code>s, ready to seed a fresh DB), a <code class="inline">TypeScript</code> interface, or a <code class="inline">Zod</code> schema. The type is derived from the actual generated shape, nullable columns included.</p>
         </div>
         <div class="ref">
-          <h3>100% in your browser</h3>
-          <p>No backend, no API call, no account, no row cap. Your data is generated locally and never leaves the page. Works offline once loaded.</p>
-          <h3>Realistic, coherent records</h3>
-          <p>Presets keep fields consistent within a record: usernames derive from names, order totals equal line items plus tax and shipping, blog slugs derive from titles.</p>
+          <h3>Realistic, coherent, localized</h3>
+          <p>Presets keep fields consistent within a record: usernames and emails derive from names, order totals equal line items plus tax and shipping, blog slugs derive from titles. Names carry a gender so derived emails stay coherent, and a hundreds-strong corpus spans <strong>en-US, en-GB, German, French and Spanish</strong> — names, streets, cities and phone formats all follow the locale.</p>
+          <h3>Per-field control, 100% in your browser</h3>
+          <p>Custom fields take real options: integer/price/rating bounds, date ranges, array lengths, a <strong>Blank %</strong> null rate, and <code class="inline">one of</code> enum lists. No backend, no API call, no account, no row cap — data is generated locally and never leaves the page. Works offline once loaded.</p>
         </div>
       </div>
     </section>
@@ -112,7 +119,9 @@
           <h3>Is there a row limit?</h3>
           <p>You can generate up to 10,000 records per run with no account and no daily cap. Need more? Run it again — it is free and unlimited.</p>
           <h3>Can I make my own schema?</h3>
-          <p>Yes. Choose <em>Custom</em> and mix any of the 30+ field types — UUIDs, emails, prices, dates, SKUs, colors, IPs, lorem text, and more.</p>
+          <p>Yes. Choose <em>Custom</em> and mix any of the 35+ field types — UUIDs, emails, prices, dates, SKUs, colors, IPs, enums, nested addresses, lorem text, and more. Each field has options (bounds, ranges, enum lists) and a blank rate, and person fields stay coherent within a record.</p>
+          <h3>Can I get a TypeScript type or Zod schema?</h3>
+          <p>Yes — pick the <em>TypeScript</em> or <em>Zod</em> output format and you get an interface (or a <code class="inline">z.object</code> schema plus inferred type) that matches the generated data exactly, nullable fields and nested objects included.</p>
         </div>
         <div class="ref">
           <h3>Is the fake data safe to share?</h3>

@@ -1,7 +1,7 @@
 {
   "name": "fakerlab",
-  "version": "1.0.0",
-  "description": "Free, unlimited, zero-account fake data generator — pick a preset schema (users, products, orders, blog posts, employees) or build your own, then download realistic JSON, JSON Lines, CSV, or SQL right in the browser.",
+  "version": "2.0.0",
+  "description": "Free, unlimited, zero-account fake data generator — pick a preset schema or build your own with per-field options, five locales, and coherent records, then export realistic JSON, JSON Lines, CSV, SQL (with CREATE TABLE), a TypeScript interface, or a Zod schema right in the browser, with a share link that reproduces the exact dataset.",
   "type": "module",
   "license": "MIT",
   "author": "Dukotah",
@@ -22,6 +22,11 @@
     "sql-seed",
     "faker",
     "mockaroo-alternative",
-    "seed-data"
+    "seed-data",
+    "typescript",
+    "zod",
+    "typescript-generator",
+    "zod-schema",
+    "locale"
   ]
 }

@@ -94,7 +94,7 @@ test('normalizeCustomFields falls back to type as name', () => {
 // ── serialize / formats ─────────────────────────────────────────────────────
 
 test('FORMATS list is stable', () => {
-  assert.deepEqual(FORMATS, ['json', 'jsonl', 'csv', 'sql']);
+  assert.deepEqual(FORMATS, ['json', 'jsonl', 'csv', 'sql', 'ts', 'zod']);
 });
 
 test('json serialize round-trips', () => {
@@ -157,10 +157,16 @@ test('sqlLiteral renders types correctly', () => {
   assert.equal(sqlLiteral({ a: 1 }), `'{"a":1}'`);
 });
 
-test('toSQL emits one INSERT per record with quoted table', () => {
+test('toSQL emits CREATE TABLE DDL then one INSERT per record with quoted table', () => {
   const recs = [{ id: 1, name: "O'Neil" }];
   const sql = toSQL(recs, 'users');
-  assert.equal(sql, `INSERT INTO "users" ("id", "name") VALUES (1, 'O''Neil');`);
+  // DDL first (so the dump can seed a fresh DB), then the INSERT.
+  assert.match(sql, /^CREATE TABLE "users" \(/);
+  assert.match(sql, /"id" INTEGER NOT NULL/);
+  assert.match(sql, /"name" TEXT NOT NULL/);
+  assert.ok(sql.includes(`INSERT INTO "users" ("id", "name") VALUES (1, 'O''Neil');`));
+  // The INSERT still comes after the DDL.
+  assert.ok(sql.indexOf('CREATE TABLE') < sql.indexOf('INSERT INTO'));
 });
 
 test('sqlIdent escapes embedded double-quotes by doubling them', () => {

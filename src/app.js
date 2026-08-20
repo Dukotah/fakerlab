@@ -5,21 +5,25 @@
 
 import { PRESETS, PRESET_IDS } from './schemas.js';
 import { FIELD_TYPES } from './fields.js';
+import { LOCALES, LOCALE_IDS, DEFAULT_LOCALE } from '../data/corpus.js';
 import {
-  generate, serialize, clampCount, formatMeta, MAX_ROWS, FORMATS,
+  generate, serialize, clampCount, clampRate, formatMeta, MAX_ROWS, FORMATS,
 } from './generate.js';
+import { encodeState, decodeState } from './share.js';
 
 const $ = (id) => document.getElementById(id);
+const LS_KEY = 'fakerlab.customSchema.v2';
 
 const state = {
   schema: 'user',
   count: 10,
   format: 'json',
   seed: 'fakerlab',
+  locale: DEFAULT_LOCALE,
   fields: [
-    { name: 'id', type: 'uuid' },
-    { name: 'name', type: 'fullName' },
-    { name: 'email', type: 'email' },
+    { name: 'id', type: 'uuid', options: {}, nullRate: 0 },
+    { name: 'name', type: 'fullName', options: {}, nullRate: 0 },
+    { name: 'email', type: 'email', options: {}, nullRate: 0 },
   ],
   records: [],
 };
@@ -49,10 +53,24 @@ function renderPresets() {
     const desc = document.createElement('div');
     desc.className = 'p-desc';
     desc.textContent = id === 'custom'
-      ? 'Mix and match any fields you want'
+      ? 'Mix and match any fields, with per-field options'
       : PRESETS[id].description;
     label.append(input, name, desc);
     host.append(label);
+  }
+}
+
+// ── Locale picker ────────────────────────────────────────────────────────────
+function renderLocales() {
+  const sel = $('locale');
+  if (!sel) return;
+  sel.textContent = '';
+  for (const id of LOCALE_IDS) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = LOCALES[id].label;
+    if (id === state.locale) opt.selected = true;
+    sel.append(opt);
   }
 }
 
@@ -60,7 +78,7 @@ function renderPresets() {
 function renderFormats() {
   const host = $('formats');
   host.textContent = '';
-  const names = { json: 'JSON', jsonl: 'JSON Lines', csv: 'CSV', sql: 'SQL' };
+  const names = { json: 'JSON', jsonl: 'JSON Lines', csv: 'CSV', sql: 'SQL', ts: 'TypeScript', zod: 'Zod' };
   for (const fmt of FORMATS) {
     const label = document.createElement('label');
     label.className = state.format === fmt ? 'selected' : '';
@@ -73,6 +91,7 @@ function renderFormats() {
       state.format = fmt;
       renderFormats();
       paint();
+      syncHash();
     });
     label.append(input, document.createTextNode(names[fmt]));
     host.append(label);
@@ -80,12 +99,22 @@ function renderFormats() {
 }
 
 // ── Custom field builder ─────────────────────────────────────────────────────
+function ensureFieldDefaults(field) {
+  if (!field.options) field.options = {};
+  if (field.nullRate === undefined) field.nullRate = 0;
+  return field;
+}
+
 function renderCustomFields() {
   const host = $('custom-fields');
   host.textContent = '';
   state.fields.forEach((field, idx) => {
+    ensureFieldDefaults(field);
     const row = document.createElement('div');
     row.className = 'custom-row';
+
+    const top = document.createElement('div');
+    top.className = 'custom-row-top';
 
     const nameInput = document.createElement('input');
     nameInput.type = 'text';
@@ -95,7 +124,7 @@ function renderCustomFields() {
     nameInput.addEventListener('input', () => {
       state.fields[idx].name = nameInput.value;
     });
-    nameInput.addEventListener('change', run);
+    nameInput.addEventListener('change', () => { run(); });
 
     const typeSelect = document.createElement('select');
     typeSelect.setAttribute('aria-label', 'Field type');
@@ -108,6 +137,8 @@ function renderCustomFields() {
     }
     typeSelect.addEventListener('change', () => {
       state.fields[idx].type = typeSelect.value;
+      state.fields[idx].options = {}; // reset options for the new type
+      renderCustomFields();
       run();
     });
 
@@ -122,13 +153,60 @@ function renderCustomFields() {
       run();
     });
 
-    row.append(nameInput, typeSelect, del);
+    top.append(nameInput, typeSelect, del);
+    row.append(top);
+
+    // Per-field options + null rate.
+    const opts = document.createElement('div');
+    opts.className = 'custom-opts';
+    const def = FIELD_TYPES[field.type];
+    if (def && def.options) {
+      for (const o of def.options) {
+        const wrap = document.createElement('label');
+        wrap.className = 'opt';
+        const cap = document.createElement('span');
+        cap.textContent = o.label;
+        const inp = document.createElement('input');
+        inp.type = o.kind === 'number' ? 'number' : 'text';
+        inp.value = field.options[o.key] !== undefined ? field.options[o.key] : o.default;
+        inp.setAttribute('aria-label', `${field.name} ${o.label}`);
+        if (o.kind === 'enumList') inp.placeholder = 'a,b,c';
+        inp.addEventListener('change', () => {
+          state.fields[idx].options[o.key] = inp.value;
+          run();
+        });
+        wrap.append(cap, inp);
+        opts.append(wrap);
+      }
+    }
+
+    // Null / blank rate (every field).
+    const nullWrap = document.createElement('label');
+    nullWrap.className = 'opt';
+    const nullCap = document.createElement('span');
+    nullCap.textContent = 'Blank %';
+    const nullInp = document.createElement('input');
+    nullInp.type = 'number';
+    nullInp.min = '0';
+    nullInp.max = '100';
+    nullInp.step = '5';
+    nullInp.value = String(Math.round((field.nullRate || 0) * 100));
+    nullInp.setAttribute('aria-label', `${field.name} blank percent`);
+    nullInp.addEventListener('change', () => {
+      const pct = Number(nullInp.value);
+      state.fields[idx].nullRate = clampRate((Number.isFinite(pct) ? pct : 0) / 100);
+      run();
+    });
+    nullWrap.append(nullCap, nullInp);
+    opts.append(nullWrap);
+
+    row.append(opts);
     host.append(row);
   });
 }
 
 function addCustomField() {
-  state.fields.push({ name: `field_${state.fields.length + 1}`, type: 'word' });
+  state.fields.push({ name: `field_${state.fields.length + 1}`, type: 'word', options: {}, nullRate: 0 });
   renderCustomFields();
   run();
 }
@@ -139,18 +217,22 @@ function run() {
   const count = clampCount($('count').value);
   state.count = count;
   state.seed = $('seed').value || 'fakerlab';
+  if ($('locale')) state.locale = $('locale').value || DEFAULT_LOCALE;
   try {
     state.records = generate({
       schema: state.schema,
       fields: state.fields,
       count,
       seed: state.seed,
+      locale: state.locale,
     });
   } catch (err) {
     state.records = [];
     $('error').textContent = err.message;
   }
+  persistCustom();
   paint();
+  syncHash();
 }
 
 function paint() {
@@ -174,27 +256,46 @@ function paint() {
   badge.textContent = `${state.records.length} record${state.records.length === 1 ? '' : 's'}`;
 }
 
-// ── Copy + download ──────────────────────────────────────────────────────────
+// ── Copy + download + share ──────────────────────────────────────────────────
 function currentText() {
   const table = state.schema === 'custom' ? 'records' : state.schema;
   return serialize(state.records, state.format, { table });
 }
 
-async function copyOutput() {
-  if (state.records.length === 0) return;
-  const text = currentText();
+async function writeClipboard(text, okMsg) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copied to clipboard');
+    toast(okMsg);
   } catch {
-    // Fallback for browsers without async clipboard.
     const ta = document.createElement('textarea');
     ta.value = text;
     document.body.append(ta);
     ta.select();
-    try { document.execCommand('copy'); toast('Copied to clipboard'); } catch { toast('Copy failed'); }
+    try { document.execCommand('copy'); toast(okMsg); } catch { toast('Copy failed'); }
     ta.remove();
   }
+}
+
+async function copyOutput() {
+  if (state.records.length === 0) return;
+  await writeClipboard(currentText(), 'Copied to clipboard');
+}
+
+async function copyShareLink() {
+  const hash = encodeState(state);
+  const base = location.href.split('#')[0];
+  const link = `${base}#${hash}`;
+  // Reflect it into the address bar too, so a manual copy works.
+  history.replaceState(null, '', `#${hash}`);
+  await writeClipboard(link, 'Share link copied — same seed, schema & fields');
+}
+
+/** A short, human-readable hash of the seed for filenames. */
+function seedTag(seed) {
+  let h = 0;
+  const s = String(seed);
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36).slice(0, 6);
 }
 
 function downloadOutput() {
@@ -204,12 +305,59 @@ function downloadOutput() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${state.schema}-${state.records.length}.${meta.ext}`;
+  const base = state.schema === 'custom' ? 'records' : state.schema;
+  a.download = `${base}-seed-${seedTag(state.seed)}-${state.records.length}.${meta.ext}`;
   document.body.append(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
   toast(`Downloaded ${a.download}`);
+}
+
+// ── Share-state hash sync + persistence ──────────────────────────────────────
+let hashTimer;
+function syncHash() {
+  // Debounced so typing does not thrash history.
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    try {
+      const hash = encodeState(state);
+      history.replaceState(null, '', `#${hash}`);
+    } catch { /* ignore */ }
+  }, 250);
+}
+
+function persistCustom() {
+  if (state.schema !== 'custom') return;
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(state.fields));
+  } catch { /* storage may be unavailable */ }
+}
+
+function restoreCustom() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const fields = JSON.parse(raw);
+    if (Array.isArray(fields) && fields.length) {
+      state.fields = fields.map(ensureFieldDefaults);
+    }
+  } catch { /* ignore */ }
+}
+
+/** Hydrate from the URL hash if present; returns true if it applied. */
+function hydrateFromHash() {
+  const decoded = decodeState(location.hash);
+  if (!decoded) return false;
+  state.schema = decoded.schema || state.schema;
+  state.count = decoded.count || state.count;
+  state.format = FORMATS.includes(decoded.format) ? decoded.format : state.format;
+  state.seed = decoded.seed || state.seed;
+  if (decoded.locale && LOCALES[decoded.locale]) state.locale = decoded.locale;
+  if (Array.isArray(decoded.fields) && decoded.fields.length) {
+    state.fields = decoded.fields.map(ensureFieldDefaults);
+  }
+  return true;
 }
 
 let toastTimer;
@@ -223,14 +371,22 @@ function toast(msg) {
 
 // ── Wire up ──────────────────────────────────────────────────────────────────
 function init() {
+  restoreCustom();
+  const fromHash = hydrateFromHash();
+
   $('count').max = String(MAX_ROWS);
+  $('count').value = String(state.count);
+  $('seed').value = state.seed;
+
   renderPresets();
+  renderLocales();
   renderFormats();
   renderCustomFields();
   $('custom-panel').hidden = state.schema !== 'custom';
 
   $('count').addEventListener('change', run);
   $('seed').addEventListener('change', run);
+  if ($('locale')) $('locale').addEventListener('change', run);
   $('reseed').addEventListener('click', () => {
     $('seed').value = Math.random().toString(36).slice(2, 10);
     run();
@@ -239,8 +395,10 @@ function init() {
   $('add-field').addEventListener('click', addCustomField);
   $('copy').addEventListener('click', copyOutput);
   $('download').addEventListener('click', downloadOutput);
+  if ($('share')) $('share').addEventListener('click', copyShareLink);
 
   run();
+  void fromHash;
 }
 
 init();

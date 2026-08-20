@@ -1,14 +1,16 @@
 // schemas.js — the preset record shapes. Each preset is a function taking an
-// Rng and a 1-based row index, returning one plain object. Presets compose the
-// atomic field generators so related fields stay coherent within a record
-// (e.g. the email matches the name, the order total matches its line items).
+// Rng, a 1-based row index, and an optional { locale } context, returning one
+// plain object. Presets compose the atomic field generators so related fields
+// stay coherent within a record (e.g. the email matches the name, the order
+// total matches its line items). Names/addresses/phones respect the locale.
 
 import * as f from './fields.js';
 
 /** A single User record. */
-export function userRecord(rng, i) {
-  const first = f.firstName(rng);
-  const last = f.lastName(rng);
+export function userRecord(rng, i, { locale } = {}) {
+  const person = f.firstNameWithGender(rng, { locale });
+  const first = person.value;
+  const last = f.lastName(rng, { locale });
   return {
     id: i,
     uuid: f.uuid(rng),
@@ -17,9 +19,9 @@ export function userRecord(rng, i) {
     fullName: `${first} ${last}`,
     email: f.email(rng, first, last),
     username: f.username(rng, first, last),
-    phone: f.phone(rng),
+    phone: f.phone(rng, { locale }),
     avatar: f.avatarUrl(rng, `${first} ${last}`),
-    address: f.address(rng),
+    address: f.address(rng, { locale }),
     active: rng.bool(0.8),
     createdAt: f.isoDate(rng, { pastDays: 730 }),
   };
@@ -45,9 +47,10 @@ export function productRecord(rng, i) {
 }
 
 /** A single Order record, with a coherent line-item total. */
-export function orderRecord(rng, i) {
-  const first = f.firstName(rng);
-  const last = f.lastName(rng);
+export function orderRecord(rng, i, { locale } = {}) {
+  const person = f.firstNameWithGender(rng, { locale });
+  const first = person.value;
+  const last = f.lastName(rng, { locale });
   const lineCount = rng.int(1, 4);
   const items = [];
   let subtotal = 0;
@@ -87,10 +90,11 @@ export function orderRecord(rng, i) {
 }
 
 /** A single Blog Post record. */
-export function blogPostRecord(rng, i) {
+export function blogPostRecord(rng, i, { locale } = {}) {
   const title = f.blogTitle(rng);
-  const first = f.firstName(rng);
-  const last = f.lastName(rng);
+  const person = f.firstNameWithGender(rng, { locale });
+  const first = person.value;
+  const last = f.lastName(rng, { locale });
   return {
     id: i,
     title,
@@ -109,9 +113,10 @@ export function blogPostRecord(rng, i) {
 }
 
 /** A single Employee record. */
-export function employeeRecord(rng, i) {
-  const first = f.firstName(rng);
-  const last = f.lastName(rng);
+export function employeeRecord(rng, i, { locale } = {}) {
+  const person = f.firstNameWithGender(rng, { locale });
+  const first = person.value;
+  const last = f.lastName(rng, { locale });
   return {
     id: i,
     employeeId: `E${String(10000 + i)}`,
@@ -130,7 +135,7 @@ export function employeeRecord(rng, i) {
 /**
  * The preset registry. Each entry has:
  *  - label:   human name
- *  - build:   (rng, index1based) => record object
+ *  - build:   (rng, index1based, ctx?) => record object
  *  - sample:  short description of the shape for the UI
  */
 export const PRESETS = {
